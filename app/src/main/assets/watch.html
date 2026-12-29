@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en" class="night"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blood Royale</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="table.css"></head><body><div id="m"><p>Connecting to the table…</p></div><dialog id="dlg"></dialog>
+<script src="qrcode.js"></script><script src="qr.js"></script><script src="ui.js"></script>
+<script>
+'use strict';
+(function open() {
+  var s = new EventSource('/events?token=watch');
+  s.onmessage = function (e) { var v = JSON.parse(e.data).view; if (v && v.html) { draw(document.getElementById('m'), v.html); drawQr(v.url); } };
+  s.onerror = function () { if (s.readyState === 2) setTimeout(open, 1500); };
+})();
+</script></body></html>

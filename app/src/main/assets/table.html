@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" class="night"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blood Royale table</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="table.css"></head><body>
+<div id="m"></div><div id="toast" role="status"></div><dialog id="dlg"></dialog>
+<script src="qrcode.js"></script><script src="qr.js"></script><script src="engine.js"></script><script src="ui.js"></script>
+<script>
+'use strict';
+/* Runs the game. Everything the phones do arrives on /inbox, and their new views go back through /publish. */
+var sent = {}, url = '', busy = false, again = false, source;
+
+function show(v) {
+  draw(document.getElementById('m'), v.table.html);
+  drawQr(url);
+  showToast(v.table.toast);
+  showAsk(v.table.ask, send);
+}
+function refresh() {
+  var v = Engine.views();
+  show(v);
+  if (busy) { again = true; return; }
+  delete v.table;
+  var body = new URLSearchParams(), out = {}, n = 0;
+  for (var k in v) { var s = JSON.stringify(v[k]); if (sent[k] !== s) { body.set(k, s); out[k] = s; n++; } }
+  var state = Engine.save();
+  if (sent.state !== state) { body.set('state', state); out.state = state; n++; }
+  if (!n) return;
+  busy = true;
+  fetch('/publish', { method: 'POST', body: body }).then(function (r) { if (!r.ok) throw 0; Object.assign(sent, out); }).catch(function () { again = true; })
+    .then(function () { busy = false; if (again) { again = false; setTimeout(refresh, 20); } });
+}
+function send(m) { Engine.send('table', m).then(refresh); }
+
+function open() {
+  if (source) source.close();
+  source = new EventSource('/inbox');
+  source.onmessage = function (e) {
+    var x = JSON.parse(e.data);
+    if (x.url !== undefined) { url = x.url; Engine.url(url); }
+    if (x.on) Engine.presence(x.on);
+    if (x.token) { var m = null; try { m = JSON.parse(x.m); } catch (err) { return; } if (m && typeof m === 'object') Engine.send(x.token, m).then(refresh); return; }
+    refresh();
+  };
+  source.addEventListener('replaced', function () { source.close(); document.getElementById('m').innerHTML = '<h2>The table is open in another window.</h2><p>Close this one, or reload it to take over.</p>'; });
+  source.onerror = function () { if (source.readyState === 2) setTimeout(open, 1500); };
+}
+listen(send);
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('[data-l=menu]')) return;
+  showAsk({ id: 'menu', t: 'Table menu', b: '<p>Free a seat if someone has changed phones or left. The next person to scan the code can take it over.</p>' +
+    JSON.parse(sent.guest || '{"seats":[]}').seats.filter(function (s) { return s.who; }).map(function (s) { return '<button value="free:' + s.k + '" style="margin:0 8px 8px 0">Free ' + s.n + '</button>'; }).join('') +
+    '<p style="margin-top:10px">A second screen or TV on this Wi-Fi can show the table at <b>' + url.replace(/</g, '') + '/watch</b></p>', btn: [['end', 'End this game']] },
+  function (r) {
+    if (r.v === 'end') { showAsk({ id: 'end', t: 'End this game for good?', b: '<p>It cannot be brought back.</p>', btn: [['yes', 'End it', 1]] }, function (q) { showAsk(null); if (q.v === 'yes') send({ a: 'end' }); }); return; }
+    showAsk(null);
+    if (r.v.indexOf('free:') === 0) send({ a: 'free', d: { k: r.v.slice(5) } });
+  });
+});
+fetch('/state').then(function (r) { return r.text(); }).then(function (t) { if (t) try { Engine.load(t); } catch (e) { console.error(e); } open(); });
+</script></body></html>
