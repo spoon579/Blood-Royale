@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -145,10 +146,12 @@ final class Hub {
             if (e.getKey().equals("state")) {
                 state = e.getValue();
                 unsaved = true;
-            } else {
+            } else if (!e.getKey().equals("seats")) {
                 views.put(e.getKey(), e.getValue());
             }
         }
+        // Phones that no longer have a seat go back to the page for choosing one.
+        if (in.get("seats") != null) views.keySet().retainAll(Arrays.asList(in.get("seats").split(",")));
         notifyAll();
     }
 

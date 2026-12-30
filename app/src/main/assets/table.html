@@ -21,11 +21,13 @@ function refresh() {
   delete v.table;
   var body = new URLSearchParams(), out = {}, n = 0;
   for (var k in v) { var s = JSON.stringify(v[k]); if (sent[k] !== s) { body.set(k, s); out[k] = s; n++; } }
+  var seats = Object.keys(v).join();
+  if (sent.seats !== seats) { body.set('seats', seats); out.seats = seats; n++; }
   var state = Engine.save();
   if (sent.state !== state) { body.set('state', state); out.state = state; n++; }
   if (!n) return;
   busy = true;
-  fetch('/publish', { method: 'POST', body: body }).then(function (r) { if (!r.ok) throw 0; Object.assign(sent, out); }).catch(function () { again = true; })
+  fetch('/publish', { method: 'POST', body: body }).then(function (r) { if (!r.ok) throw 0; for (var k in sent) if (k !== 'seats' && k !== 'state' && !(k in v)) delete sent[k]; Object.assign(sent, out); }).catch(function () { again = true; })
     .then(function () { busy = false; if (again) { again = false; setTimeout(refresh, 20); } });
 }
 function send(m) { Engine.send('table', m).then(refresh); }
